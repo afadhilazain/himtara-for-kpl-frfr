@@ -43,7 +43,7 @@ function mockUserDoc(data: object) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.spyOn(console, "error").mockImplementation(() => { });
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("loginSchema", () => {

@@ -53,7 +53,7 @@ const userDoc = (data: object | undefined) => ({ data: () => data });
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.spyOn(console, "error").mockImplementation(() => { });
+  vi.spyOn(console, "error").mockImplementation(() => {});
   for (const k of Object.keys(h.jar)) delete h.jar[k];
   h.cookiesFn.mockResolvedValue({
     get: (name: string) => (h.jar[name] ? { value: h.jar[name] } : undefined),

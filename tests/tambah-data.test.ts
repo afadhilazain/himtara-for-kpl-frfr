@@ -4,7 +4,7 @@ const set = vi.fn();
 vi.mock("@/lib/firebase/client", () => ({ db: {} }));
 vi.mock("firebase/firestore", () => ({
   collection: vi.fn(), getDocs: vi.fn(), query: vi.fn(), where: vi.fn(),
-  orderBy: vi.fn(), limit: vi.fn(), Timestamp: class { },
+  orderBy: vi.fn(), limit: vi.fn(), Timestamp: class {},
 }));
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn, revalidateTag: vi.fn() }));
 vi.mock("@/lib/auth/validate", () => ({
@@ -33,7 +33,7 @@ const valid = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.spyOn(console, "error").mockImplementation(() => { });
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("createGemSchema", () => {

@@ -9,12 +9,14 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
+      // Lapisan logika. Komponen (.tsx), halaman, dan hook UI (src/features) sengaja tidak diukur.
       include: [
-        "src/actions/auth.ts",
-        "src/actions/gems.ts",
-        "src/schemas/index.ts",
-        "src/lib/utils.ts",
-        "src/lib/geo.ts",
+        "src/actions/**/*.ts",
+        "src/lib/**/*.ts",
+        "src/schemas/**/*.ts",
+        "src/types/**/*.ts",
+        "src/middleware.ts",
+        "src/app/api/**/*.ts",
       ],
     },
   },

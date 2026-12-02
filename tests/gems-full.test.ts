@@ -23,7 +23,7 @@ vi.mock("firebase/firestore", () => ({
   where: h.where,
   orderBy: h.orderBy,
   limit: h.limit,
-  Timestamp: class { },
+  Timestamp: class {},
 }));
 vi.mock("next/cache", () => ({
   unstable_cache: (fn: unknown) => fn,
@@ -84,7 +84,7 @@ const useGem = (ref: ReturnType<typeof docRef>) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.spyOn(console, "error").mockImplementation(() => { });
+  vi.spyOn(console, "error").mockImplementation(() => {});
   h.collection.mockReturnValue("col");
   h.where.mockImplementation((...a: unknown[]) => ({ t: "where", a }));
   h.orderBy.mockImplementation((...a: unknown[]) => ({ t: "orderBy", a }));

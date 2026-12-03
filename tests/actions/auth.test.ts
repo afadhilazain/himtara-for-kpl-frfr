@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   sendReset: vi.fn(),
   signOut: vi.fn(),
   setDoc: vi.fn(),
+  signIn: vi.fn(),
+  getDoc: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ cookies: h.cookiesFn }));
@@ -27,7 +29,7 @@ vi.mock("@/lib/auth/jwt", () => ({
   verifyAccessToken: h.verifyAccessToken,
 }));
 vi.mock("firebase/auth", () => ({
-  signInWithEmailAndPassword: vi.fn(),
+  signInWithEmailAndPassword: h.signIn,
   createUserWithEmailAndPassword: h.createUser,
   sendEmailVerification: h.sendVerification,
   sendPasswordResetEmail: h.sendReset,
@@ -37,7 +39,7 @@ vi.mock("firebase/firestore", () => ({
   doc: vi.fn(),
   setDoc: h.setDoc,
   updateDoc: vi.fn(),
-  getDoc: vi.fn(),
+  getDoc: h.getDoc,
   serverTimestamp: vi.fn(),
 }));
 
@@ -47,7 +49,19 @@ import {
   registerAction,
   forgotPasswordAction,
   logoutAction,
+  loginAction,
 } from "@/actions/auth";
+
+const input = { email: "a@b.com", password: "rahasia123" };
+
+function mockUser(emailVerified: boolean) {
+  h.signIn.mockResolvedValue({
+    user: { uid: "u1", emailVerified, getIdToken: async () => "id-token" },
+  } as never);
+}
+function mockUserDoc(data: object) {
+  h.getDoc.mockResolvedValue({ data: () => data } as never);
+}
 
 const userDoc = (data: object | undefined) => ({ data: () => data });
 
@@ -65,6 +79,54 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("loginAction", () => {
+  it("gagal jika email belum diverifikasi", async () => {
+    mockUser(false);
+    const r = await loginAction(input);
+    expect(r.success).toBe(false);
+    expect(r.message).toMatch(/verifikasi/i);
+  });
+
+  it("gagal jika akun diblokir", async () => {
+    mockUser(true);
+    mockUserDoc({ status: "banned", role: "user" });
+    const r = await loginAction(input);
+    expect(r.success).toBe(false);
+    expect(r.message).toMatch(/diblokir/i);
+  });
+
+  it("berhasil dan menyetel 2 cookie", async () => {
+    mockUser(true);
+    mockUserDoc({ uid: "u1", email: "a@b.com", displayName: "A", role: "user", status: "active" });
+    const r = await loginAction(input);
+    expect(r.success).toBe(true);
+    expect(h.cookieSet).toHaveBeenCalledTimes(2);
+  });
+
+  it("pesan khusus untuk auth/invalid-credential", async () => {
+    h.signIn.mockRejectedValue({ code: "auth/invalid-credential" });
+    const r = await loginAction(input);
+    expect(r.message).toBe("Email atau kata sandi salah.");
+  });
+
+  it("pesan umum untuk error lain", async () => {
+    h.signIn.mockRejectedValue(new Error("network"));
+    const r = await loginAction(input);
+    expect(r.message).toMatch(/kesalahan/i);
+  });
+});
+
+describe("logoutAction: hasil dasar", () => {
+  it("berhasil", async () => {
+    h.signOut.mockResolvedValue(undefined);
+    expect((await logoutAction()).success).toBe(true);
+  });
+  it("gagal jika signOut error", async () => {
+    h.signOut.mockRejectedValue(new Error("x"));
+    expect((await logoutAction()).success).toBe(false);
+  });
 });
 
 describe("refreshTokenAction", () => {
@@ -243,7 +305,7 @@ describe("forgotPasswordAction", () => {
   });
 });
 
-describe("logoutAction", () => {
+describe("logoutAction: cookie", () => {
   it("menghapus kedua cookie saat berhasil", async () => {
     h.signOut.mockResolvedValue(undefined);
     const r = await logoutAction();

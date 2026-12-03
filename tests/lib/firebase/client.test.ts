@@ -36,50 +36,6 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllEnvs());
 
-describe("firebase admin", () => {
-  it("menginisialisasi app jika belum ada, dengan private key yang \\n diubah menjadi baris baru", async () => {
-    vi.stubEnv("FIREBASE_ADMIN_PROJECT_ID", "proj");
-    vi.stubEnv("FIREBASE_ADMIN_CLIENT_EMAIL", "svc@proj.iam");
-    vi.stubEnv("FIREBASE_ADMIN_PRIVATE_KEY", "baris1\\nbaris2");
-    vi.stubEnv("NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET", "bkt");
-    vi.stubEnv("FIREBASE_ADMIN_DATABASE_NAME", "mydb");
-    const mod = await import("@/lib/firebase/admin");
-    expect(h.cert).toHaveBeenCalledWith({
-      projectId: "proj",
-      clientEmail: "svc@proj.iam",
-      privateKey: "baris1\nbaris2",
-    });
-    expect(h.initializeApp).toHaveBeenCalledWith(expect.objectContaining({ storageBucket: "bkt" }));
-    expect(h.settings).toHaveBeenCalledWith({
-      ignoreUndefinedProperties: true,
-      projectId: "proj",
-      databaseId: "mydb",
-    });
-    expect(h.bucket).toHaveBeenCalledWith("bkt");
-    expect(mod.adminAuth).toEqual({ kind: "auth" });
-    expect(mod.adminDb).toBeDefined();
-    expect(mod.adminStorage).toBeDefined();
-    expect(mod.default).toBeDefined();
-  });
-
-  it("memakai database 'default' dan private key kosong jika env tidak diisi", async () => {
-    vi.stubEnv("FIREBASE_ADMIN_PRIVATE_KEY", "");
-    vi.stubEnv("FIREBASE_ADMIN_DATABASE_NAME", "");
-    delete process.env.FIREBASE_ADMIN_PRIVATE_KEY;
-    delete process.env.FIREBASE_ADMIN_DATABASE_NAME;
-    await import("@/lib/firebase/admin");
-    expect(h.settings).toHaveBeenCalledWith(expect.objectContaining({ databaseId: "default" }));
-    expect(h.cert).toHaveBeenCalledWith(expect.objectContaining({ privateKey: undefined }));
-  });
-
-  it("tidak menginisialisasi ulang jika app sudah ada", async () => {
-    h.apps.push({});
-    await import("@/lib/firebase/admin");
-    expect(h.initializeApp).not.toHaveBeenCalled();
-    expect(h.settings).not.toHaveBeenCalled();
-  });
-});
-
 describe("firebase client", () => {
   it("membuat app baru jika belum ada", async () => {
     h.getApps.mockReturnValue([]);

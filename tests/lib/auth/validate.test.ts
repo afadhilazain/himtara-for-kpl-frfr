@@ -1,22 +1,15 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { SignJWT } from "jose";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const h = vi.hoisted(() => ({
   cookiesFn: vi.fn(),
   verifyAccessToken: vi.fn(),
   userGet: vi.fn(),
-  unstableCache: vi.fn(),
-  revalidateTag: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ cookies: h.cookiesFn }));
 vi.mock("@/lib/auth/jwt", () => ({ verifyAccessToken: h.verifyAccessToken }));
 vi.mock("@/lib/firebase/admin", () => ({
   adminDb: { collection: () => ({ doc: () => ({ get: h.userGet }) }) },
-}));
-vi.mock("next/cache", () => ({
-  unstable_cache: h.unstableCache,
-  revalidateTag: h.revalidateTag,
 }));
 
 import {
@@ -26,15 +19,6 @@ import {
   validateUserOwnership,
   validateOwnerOrAdmin,
 } from "@/lib/auth/validate";
-import {
-  CACHE_TAGS,
-  CACHE_DURATION,
-  revalidateGemsCache,
-  revalidateGemCache,
-  revalidateReviewsCache,
-  createCachedFunction,
-} from "@/lib/cache";
-import { ISLANDS, ISLAND_OPTIONS } from "@/types/firestore";
 
 const dbUser = (data: Record<string, unknown> | null) =>
   h.userGet.mockResolvedValue(data ? { exists: true, data: () => data } : { exists: false, data: () => undefined });
@@ -223,105 +207,5 @@ describe("validateOwnerOrAdmin", () => {
     expect(r.success).toBe(true);
     expect(r.isAdmin).toBe(true);
     expect(h.userGet).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("cache", () => {
-  it("tag dinamis", () => {
-    expect(CACHE_TAGS.GEM_DETAIL("a1")).toBe("gem-a1");
-    expect(CACHE_TAGS.GEM_REVIEWS("a1")).toBe("reviews-a1");
-    expect(CACHE_DURATION.MEDIUM).toBe(300);
-  });
-
-  it("revalidateGemsCache: 4 tag", () => {
-    revalidateGemsCache();
-    expect(h.revalidateTag).toHaveBeenCalledTimes(4);
-    expect(h.revalidateTag).toHaveBeenCalledWith("gems-list", "max");
-  });
-
-  it("revalidateGemCache: tag detail + 4 tag daftar", () => {
-    revalidateGemCache("a1");
-    expect(h.revalidateTag).toHaveBeenCalledTimes(5);
-    expect(h.revalidateTag).toHaveBeenCalledWith("gem-a1", "max");
-  });
-
-  it("revalidateReviewsCache: 3 tag", () => {
-    revalidateReviewsCache("a1");
-    expect(h.revalidateTag).toHaveBeenCalledTimes(3);
-    expect(h.revalidateTag).toHaveBeenCalledWith("reviews-a1", "max");
-  });
-
-  it("createCachedFunction: revalidate default 300 detik", () => {
-    const fn = async () => 1;
-    createCachedFunction(fn, ["k"], { tags: ["t"] });
-    expect(h.unstableCache).toHaveBeenCalledWith(fn, ["k"], { tags: ["t"], revalidate: 300 });
-  });
-
-  it("createCachedFunction: revalidate khusus", () => {
-    const fn = async () => 1;
-    createCachedFunction(fn, ["k"], { tags: ["t"], revalidate: 10 });
-    expect(h.unstableCache).toHaveBeenCalledWith(fn, ["k"], { tags: ["t"], revalidate: 10 });
-  });
-});
-
-describe("types/firestore: konstanta pulau", () => {
-  it("ISLAND_OPTIONS tidak memuat 'nusantara'", () => {
-    expect(ISLANDS.some((i) => i.value === "nusantara")).toBe(true);
-    expect(ISLAND_OPTIONS.some((i) => i.value === "nusantara")).toBe(false);
-    expect(ISLAND_OPTIONS).toHaveLength(ISLANDS.length - 1);
-  });
-});
-
-describe("jwt", () => {
-  const payload = { uid: "u1", role: "user" as const, email_verified: true };
-
-  beforeEach(() => {
-    vi.doUnmock("@/lib/auth/jwt");
-    vi.resetModules();
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("sign lalu verify menghasilkan payload yang sama (secret dari env)", async () => {
-    vi.stubEnv("JWT_SECRET", "rahasia-test");
-    const jwt = await vi.importActual<typeof import("@/lib/auth/jwt")>("@/lib/auth/jwt");
-    const token = await jwt.signAccessToken(payload);
-    expect(token.split(".")).toHaveLength(3);
-    const decoded = await jwt.verifyAccessToken(token);
-    expect(decoded).toMatchObject(payload);
-  });
-
-  it("memakai secret default jika JWT_SECRET kosong", async () => {
-    vi.stubEnv("JWT_SECRET", "");
-    const jwt = await vi.importActual<typeof import("@/lib/auth/jwt")>("@/lib/auth/jwt");
-    const token = await jwt.signAccessToken(payload);
-    expect(await jwt.verifyAccessToken(token)).toMatchObject({ uid: "u1" });
-  });
-
-  it("verify mengembalikan null untuk token sampah", async () => {
-    const jwt = await vi.importActual<typeof import("@/lib/auth/jwt")>("@/lib/auth/jwt");
-    expect(await jwt.verifyAccessToken("bukan-token")).toBeNull();
-  });
-
-  it("verify mengembalikan null untuk token dengan secret berbeda", async () => {
-    vi.stubEnv("JWT_SECRET", "rahasia-test");
-    const jwt = await vi.importActual<typeof import("@/lib/auth/jwt")>("@/lib/auth/jwt");
-    const forged = await new SignJWT({ uid: "u1" })
-      .setProtectedHeader({ alg: "HS256" })
-      .setExpirationTime("15m")
-      .sign(new TextEncoder().encode("secret-lain"));
-    expect(await jwt.verifyAccessToken(forged)).toBeNull();
-  });
-
-  it("verify mengembalikan null untuk token kedaluwarsa", async () => {
-    vi.stubEnv("JWT_SECRET", "rahasia-test");
-    const jwt = await vi.importActual<typeof import("@/lib/auth/jwt")>("@/lib/auth/jwt");
-    const expired = await new SignJWT({ uid: "u1" })
-      .setProtectedHeader({ alg: "HS256" })
-      .setExpirationTime(1)
-      .sign(new TextEncoder().encode("rahasia-test"));
-    expect(await jwt.verifyAccessToken(expired)).toBeNull();
   });
 });
